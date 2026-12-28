@@ -38,8 +38,6 @@ export function Navigation() {
           className="font-mono text-micro uppercase tracking-widest text-bone/80 transition-colors hover:text-bone"
         >
           <AnimatedName text={IDENTITY.name} />
-          <span className="mx-3 text-bone/30">/</span>
-          <span className="text-bone/50">{IDENTITY.role}</span>
         </a>
 
         <nav className="hidden items-center gap-8 md:flex">
@@ -116,10 +114,10 @@ function LinksDropdown() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         data-cursor="Open"
-        className="flex items-center gap-1.5 font-mono text-micro uppercase tracking-widest text-bone transition-colors hover:text-bone/80"
+        className="flex items-center gap-3 rounded-full border-2 border-dashed border-bone/70 bg-ink px-4 py-[calc(0.625rem-2px)] font-mono text-micro uppercase tracking-widest text-bone transition-colors hover:border-bone"
       >
         Links
-        <ChevronDown size={12} className={`transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown size={14} className={`transition-transform ${open ? "rotate-180" : ""}`} />
       </button>
 
       <AnimatePresence>
