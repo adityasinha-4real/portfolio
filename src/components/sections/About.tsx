@@ -3,6 +3,7 @@
 import { motion, useScroll, useTransform } from "framer-motion";
 import { useRef } from "react";
 import { ABOUT, BEYOND } from "@/constants/data";
+import { LazyTacticsBoard } from "@/components/tactics/LazyTacticsBoard";
 import { RevealText, Reveal } from "@/components/ui/Reveal";
 
 export function About() {
@@ -64,7 +65,7 @@ export function About() {
         {/* Beyond engineering */}
         <div className="mt-32 border-t border-bone/10 pt-16">
           <div className="mx-auto max-w-6xl rounded-3xl border border-bone/10 bg-[#141311] p-10 shadow-[0_40px_100px_-50px_rgba(0,0,0,0.8)] sm:p-14">
-            <div className="grid grid-cols-12 items-center gap-6">
+            <div className="grid grid-cols-12 items-center gap-x-0 gap-y-6 md:gap-x-6">
               <div className="col-span-12 md:col-span-5 md:col-start-1">
                 <Reveal className="font-mono text-micro uppercase text-bone/40">
                   {BEYOND.label}
@@ -82,14 +83,10 @@ export function About() {
                 </p>
               </div>
 
-              <div className="col-span-12 mt-10 md:col-span-6 md:col-start-7 md:mt-0">
+              <div className="col-span-12 -mx-8 mt-10 sm:mx-0 md:col-span-6 md:col-start-7 md:mt-0">
                 <Reveal delay={0.15}>
                   <div className="relative overflow-hidden rounded-2xl border border-bone/15 bg-bone/[0.04] p-2 shadow-[0_40px_100px_-30px_rgba(0,0,0,0.7)] backdrop-blur-md">
-                    <img
-                      src="/images/tactics.png"
-                      alt="Tactical analysis"
-                      className="h-auto w-full rounded-xl border border-bone/10"
-                    />
+                    <LazyTacticsBoard />
                     <div className="pointer-events-none absolute inset-0 rounded-2xl bg-gradient-to-br from-bone/[0.08] via-transparent to-transparent" />
                   </div>
                 </Reveal>
