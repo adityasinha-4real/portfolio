@@ -7,12 +7,14 @@ import {
   WebGLRenderer,
   type Material,
 } from "three";
-import { PLAYERS, type Action } from "@/constants/tactics";
-import { STEP_ARROWS, type Live, type Positions } from "../geometry";
+import { PLAYERS, type Action, type PlayerId } from "@/constants/tactics";
+import { offsideLine, STEP_ARROWS, type Live, type Positions } from "../geometry";
 import { createArrows } from "./arrows";
 import { createBall } from "./ball";
 import { CameraRig, type Preset } from "./camera";
 import { createGoals } from "./goals";
+import { createFocusRing, createOffsideWall } from "./overlays";
+import { createPicking } from "./picking";
 import { createPitch } from "./pitch";
 import { INK, toPitchX, toPitchY } from "./space";
 import { createTokens } from "./tokens";
@@ -34,6 +36,10 @@ export type View = {
 export type Overlay = {
   step: number;
   origins: Positions;
+  showOffside: boolean;
+  showSpace: boolean;
+  focused: PlayerId | null;
+  labelled: PlayerId | null;
 };
 
 type Options = {
@@ -41,6 +47,8 @@ type Options = {
   live: Live;
   view: View;
   overlay: Overlay;
+  /** The label for the highlighted player, when there is one. */
+  tooltip: () => HTMLElement | null;
   /** Share of the canvas width that the 2D pitch fills. */
   pitchShare: () => number;
   onReady: () => void;
@@ -75,9 +83,12 @@ export function createScene(options: Options) {
   const goals = createGoals();
   const ball = createBall();
   const arrows = createArrows(MOST_ARROWS);
+  const wall = createOffsideWall();
+  const ring = createFocusRing();
+  const picking = createPicking(host, rig.camera, live, () => rig.rise);
   const key = new DirectionalLight("#ffffff", 2);
   key.position.set(-0.45, 1, 0.55);
-  scene.add(pitch.mesh, tokens.group, goals, ball.group, arrows.group);
+  scene.add(pitch.mesh, tokens.group, goals, ball.group, arrows.group, wall.mesh, ring.mesh);
   scene.add(new AmbientLight("#ffffff", 1.5), key);
 
   let frame = 0;
@@ -106,6 +117,11 @@ export function createScene(options: Options) {
     const { x, y, z } = ball.position;
     uniforms.uBall.value.set(toPitchX(x), toPitchY(z), y);
     uniforms.uRise.value = rise;
+    uniforms.uSpace.value = overlay.showSpace ? 1 : 0;
+    const offside = overlay.showOffside ? offsideLine(live) : null;
+    uniforms.uOffside.value = offside ?? -1;
+    wall.update(offside, rise);
+    ring.update(live, overlay.focused);
     arrows.update(
       overlay.step > 0 ? STEP_ARROWS[overlay.step - 1] : NO_ARROWS,
       live,
@@ -115,6 +131,8 @@ export function createScene(options: Options) {
     goals.scale.y = 0.01 + 0.99 * rise;
 
     renderer.render(scene, rig.camera);
+    const tooltip = options.tooltip();
+    if (tooltip && overlay.labelled) picking.label(tooltip, overlay.labelled);
 
     if (!ready) {
       ready = true;
@@ -155,11 +173,16 @@ export function createScene(options: Options) {
   observer.observe(host);
 
   if (process.env.NODE_ENV !== "production") {
-    Object.assign(canvas, { __board: { renderer, rig, scene } });
+    Object.assign(canvas, { __board: { renderer, rig, scene, live, uniforms: pitch.uniforms } });
   }
 
   return {
     wake,
+    picking,
+    orbit(dx: number, dy: number) {
+      rig.orbit(dx, dy);
+      wake();
+    },
     setView(next: View) {
       const previous = view;
       view = next;

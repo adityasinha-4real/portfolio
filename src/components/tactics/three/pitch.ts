@@ -66,27 +66,37 @@ const fragmentShader = /* glsl */ `
 
   void main() {
     vec2 p = vPitch;
+    vec2 dx = dFdx(p);
+    vec2 dy = dFdy(p);
     float inside = step(0.0, p.x) * step(p.x, 105.0) * step(0.0, p.y) * step(p.y, 68.0);
     vec3 col = uInk + inside * 0.018 * uRise;
 
     float near = 1e6;
     float next = 1e6;
+    vec2 nearAt = vec2(0.0);
+    vec2 nextAt = vec2(0.0);
     float us = 0.0;
     for (int i = 0; i < COUNT; i++) {
       float d = distance(p, uPlayers[i]);
       if (d < near) {
         next = near;
+        nextAt = nearAt;
         near = d;
+        nearAt = uPlayers[i];
         us = i < US ? 1.0 : 0.0;
       } else if (d < next) {
         next = d;
+        nextAt = uPlayers[i];
       }
     }
 
     if (uSpace > 0.5) {
       vec3 tint = us > 0.5 ? mix(col, uBone, 0.15) : mix(col, uRust, 0.25);
-      float gap = next - near;
-      float edge = 1.0 - smoothstep(0.5, 1.5, gap / (fwidth(gap) + 1e-5));
+      // The gap folds at each edge, where fwidth fails, so find its slope
+      // from the two players instead.
+      vec2 slope = (p - nextAt) / max(next, 1e-3) - (p - nearAt) / max(near, 1e-3);
+      float px = abs(dot(slope, dx)) + abs(dot(slope, dy)) + 1e-5;
+      float edge = 1.0 - smoothstep(0.25, 1.0, (next - near) / px);
       col = mix(col, mix(tint, uInk, edge), inside);
     }
 
