@@ -7,15 +7,19 @@ import {
   WebGLRenderer,
   type Material,
 } from "three";
-import { PLAYERS } from "@/constants/tactics";
-import type { Live } from "../geometry";
+import { PLAYERS, type Action } from "@/constants/tactics";
+import { STEP_ARROWS, type Live, type Positions } from "../geometry";
+import { createArrows } from "./arrows";
+import { createBall } from "./ball";
 import { CameraRig, type Preset } from "./camera";
 import { createGoals } from "./goals";
 import { createPitch } from "./pitch";
-import { INK } from "./space";
+import { INK, toPitchX, toPitchY } from "./space";
 import { createTokens } from "./tokens";
 
 const MAX_DPR = 1.75;
+const MOST_ARROWS = Math.max(...STEP_ARROWS.map((a) => a.length));
+const NO_ARROWS: readonly Action[] = [];
 
 /** What React tells the scene. Positions come from `live` instead. */
 export type View = {
@@ -26,10 +30,17 @@ export type View = {
   camera: { preset: Preset };
 };
 
+/** The parts of the board's React state that change what is drawn. */
+export type Overlay = {
+  step: number;
+  origins: Positions;
+};
+
 type Options = {
   host: HTMLElement;
   live: Live;
   view: View;
+  overlay: Overlay;
   /** Share of the canvas width that the 2D pitch fills. */
   pitchShare: () => number;
   onReady: () => void;
@@ -44,7 +55,7 @@ type Options = {
  */
 export function createScene(options: Options) {
   const { host, live } = options;
-  let view = options.view;
+  let { view, overlay } = options;
 
   const canvas = document.createElement("canvas");
   canvas.className = "absolute inset-0 h-full w-full";
@@ -62,9 +73,12 @@ export function createScene(options: Options) {
   const pitch = createPitch();
   const tokens = createTokens();
   const goals = createGoals();
+  const ball = createBall();
+  const arrows = createArrows(MOST_ARROWS);
   const key = new DirectionalLight("#ffffff", 2);
   key.position.set(-0.45, 1, 0.55);
-  scene.add(pitch.mesh, tokens.group, goals, new AmbientLight("#ffffff", 1.5), key);
+  scene.add(pitch.mesh, tokens.group, goals, ball.group, arrows.group);
+  scene.add(new AmbientLight("#ffffff", 1.5), key);
 
   let frame = 0;
   let last = 0;
@@ -79,7 +93,9 @@ export function createScene(options: Options) {
     frame = 0;
     // The first frame after a rest has no meaningful delta.
     const dt = last ? Math.min((now - last) / 1000, 0.05) : 1 / 60;
-    const moving = rig.update(dt, live, view.reduced);
+    const cameraMoving = rig.update(dt, live, view.reduced);
+    const fading = ball.update(live, dt, !view.reduced);
+    const moving = cameraMoving || fading;
     const { rise } = rig;
 
     const { uniforms } = pitch;
@@ -87,7 +103,14 @@ export function createScene(options: Options) {
       const at = live.players[PLAYERS[i].id];
       uniforms.uPlayers.value[i].set(at.x, at.y);
     }
+    const { x, y, z } = ball.position;
+    uniforms.uBall.value.set(toPitchX(x), toPitchY(z), y);
     uniforms.uRise.value = rise;
+    arrows.update(
+      overlay.step > 0 ? STEP_ARROWS[overlay.step - 1] : NO_ARROWS,
+      live,
+      overlay.origins
+    );
     tokens.update(live, rise);
     goals.scale.y = 0.01 + 0.99 * rise;
 
@@ -152,6 +175,10 @@ export function createScene(options: Options) {
         // Nobody can see the tilt back, so don't wait for it.
         if (next.leaving) options.onOverhead();
       }
+    },
+    setOverlay(next: Overlay) {
+      overlay = next;
+      wake();
     },
     dispose() {
       disposed = true;
