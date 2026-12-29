@@ -8,11 +8,19 @@ import { INTRO, STEPS } from "@/constants/tactics";
 import { cn } from "@/utils/eases";
 import { FRAME } from "./frame";
 import { TacticsBoard2D } from "./TacticsBoard2D";
+import type { Preset } from "./three/camera";
 import { use3DView } from "./use3DView";
 import { useTacticsBoard } from "./useTacticsBoard";
 
 const load3D = () => import("./TacticsBoard3D");
 const TacticsBoard3D = dynamic(() => load3D().then((m) => m.TacticsBoard3D), { ssr: false });
+
+const CAMERAS: readonly { preset: Preset; label: string }[] = [
+  { preset: "broadcast", label: "Broadcast" },
+  { preset: "tactical", label: "Tactical" },
+  { preset: "false9", label: "False 9" },
+];
+
 /** Fetches 3D early. A failure here is retried, and handled, on click. */
 const prefetch3D = () => void load3D().catch(() => {});
 
@@ -59,6 +67,31 @@ export function TacticsBoard() {
               onLost={three.fail}
             />
           </Fallback>
+        )}
+        {three.showing && three.wanted && (
+          <div
+            role="group"
+            aria-label="Camera"
+            className="absolute left-2 top-2 flex rounded-full border border-bone/15 bg-ink/85"
+          >
+            {CAMERAS.map(({ preset, label }) => (
+              <button
+                key={preset}
+                type="button"
+                data-cursor=""
+                aria-pressed={three.view.camera.preset === preset}
+                onClick={() => three.setCamera({ preset })}
+                className={cn(
+                  "h-7 rounded-full px-2.5 font-mono text-[10px] uppercase tracking-wider outline-none transition-colors focus-visible:ring-1 focus-visible:ring-bone",
+                  three.view.camera.preset === preset
+                    ? "bg-bone/15 text-bone"
+                    : "text-bone/60 hover:text-bone"
+                )}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         )}
       </div>
 

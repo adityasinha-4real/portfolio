@@ -95,8 +95,8 @@ export class CameraRig {
       goal.z = this.broadcast.z;
     } else {
       azimuth = -Math.PI / 2;
-      goal.polar = 1.08;
-      goal.distance = 40;
+      goal.polar = 1.02;
+      goal.distance = 47;
     }
     // Take the short way round.
     const turns = Math.round((this.now.azimuth - azimuth) / (Math.PI * 2));
