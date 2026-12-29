@@ -64,7 +64,7 @@ export function About() {
 
         {/* Beyond engineering */}
         <div className="mt-32 border-t border-bone/10 pt-16">
-          <div className="mx-auto max-w-6xl rounded-3xl border border-bone/10 bg-[#141311] p-10 shadow-[0_40px_100px_-50px_rgba(0,0,0,0.8)] sm:p-14">
+          <div data-covers-hero className="mx-auto max-w-6xl rounded-3xl border border-bone/10 bg-[#141311] p-10 shadow-[0_40px_100px_-50px_rgba(0,0,0,0.8)] sm:p-14">
             <div className="grid grid-cols-12 items-center gap-x-0 gap-y-6 md:gap-x-6">
               <div className="col-span-12 md:col-span-5 md:col-start-1">
                 <Reveal className="font-mono text-micro uppercase text-bone/40">

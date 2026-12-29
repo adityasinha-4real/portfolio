@@ -34,13 +34,13 @@ export function HeroFigure() {
     []
   );
 
-  useFrame((state, delta) => {
+  useFrame((_, delta) => {
     uniforms.uTime.value += delta;
     innerUniforms.uTime.value += delta;
 
     if (meshRef.current) {
       meshRef.current.rotation.y += delta * 0.08;
-      meshRef.current.rotation.x = Math.sin(state.clock.elapsedTime * 0.3) * 0.05;
+      meshRef.current.rotation.x = Math.sin(uniforms.uTime.value * 0.3) * 0.05;
     }
     if (innerRef.current) {
       innerRef.current.rotation.y -= delta * 0.12;

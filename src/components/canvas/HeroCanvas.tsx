@@ -5,10 +5,12 @@ import { Suspense, useEffect, useState } from "react";
 import { HeroFigure } from "./HeroFigure";
 import { ParticleField } from "./ParticleField";
 import { CameraRig } from "./CameraRig";
+import { useHeroPaused } from "@/utils/heroPause";
 
 export function HeroCanvas({ scrollY }: { scrollY: () => number }) {
   const [dpr, setDpr] = useState<[number, number]>([1, 1.75]);
   const [reduced, setReduced] = useState(false);
+  const paused = useHeroPaused();
 
   useEffect(() => {
     setReduced(window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -20,6 +22,7 @@ export function HeroCanvas({ scrollY }: { scrollY: () => number }) {
     <Canvas
       className="!fixed inset-0 !h-screen !w-screen"
       dpr={dpr}
+      frameloop={paused ? "never" : "always"}
       gl={{
         antialias: true,
         alpha: true,

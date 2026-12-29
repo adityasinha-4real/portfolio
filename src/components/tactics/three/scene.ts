@@ -172,10 +172,6 @@ export function createScene(options: Options) {
   const observer = new ResizeObserver(resize);
   observer.observe(host);
 
-  if (process.env.NODE_ENV !== "production") {
-    Object.assign(canvas, { __board: { renderer, rig, scene, live, uniforms: pitch.uniforms } });
-  }
-
   return {
     wake,
     picking,
@@ -216,7 +212,7 @@ export function createScene(options: Options) {
       });
       tokens.atlas.dispose();
       renderer.dispose();
-      renderer.forceContextLoss();
+      if (!renderer.getContext().isContextLost()) renderer.forceContextLoss();
       canvas.remove();
     },
   };

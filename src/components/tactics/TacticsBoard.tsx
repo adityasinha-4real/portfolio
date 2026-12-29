@@ -6,6 +6,7 @@ import dynamic from "next/dynamic";
 import { Component, useEffect, useRef, type ReactNode } from "react";
 import { INTRO, STEPS } from "@/constants/tactics";
 import { cn } from "@/utils/eases";
+import { setHeroPaused } from "@/utils/heroPause";
 import { FRAME } from "./frame";
 import { TacticsBoard2D } from "./TacticsBoard2D";
 import type { Preset } from "./three/camera";
@@ -42,6 +43,25 @@ export function TacticsBoard() {
     autoplayed.current = true;
     play();
   }, [halfVisible, reduced, engaged, play]);
+
+  // While 3D is up and its opaque card hides most of the screen, the hero
+  // canvas behind it can rest.
+  useEffect(() => {
+    const cover = rootRef.current?.closest("[data-covers-hero]");
+    if (!three.showing || !cover) return;
+    const observer = new IntersectionObserver(
+      ([{ intersectionRect: seen }]) => {
+        const share = (seen.width * seen.height) / (window.innerWidth * window.innerHeight);
+        setHeroPaused(share > 0.5);
+      },
+      { threshold: Array.from({ length: 21 }, (_, i) => i / 20) }
+    );
+    observer.observe(cover);
+    return () => {
+      observer.disconnect();
+      setHeroPaused(false);
+    };
+  }, [three.showing]);
 
   /** Wraps a control so using it counts as the visitor taking over. */
   const take = (fn: () => void) => () => {
