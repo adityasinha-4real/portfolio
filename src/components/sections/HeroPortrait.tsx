@@ -39,12 +39,12 @@ export function HeroPortrait() {
       >
         <div className="relative aspect-[4/5] w-full overflow-hidden border border-bone/10 bg-ink">
           <Image
-            src="/images/portfolio.png"
+            src="/images/portfolio%20suit.png"
             alt="Portrait of Aditya Sinha"
             fill
             priority
             sizes="(max-width: 640px) 70vw, (max-width: 1024px) 40vw, 420px"
-            className="object-cover object-[78%_28%] contrast-[1.05] brightness-[0.96]"
+            className="object-cover object-[48%_28%] contrast-[1.05] brightness-[0.96]"
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-ink/55 via-transparent to-transparent" />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-bone/[0.05] via-transparent to-transparent" />
