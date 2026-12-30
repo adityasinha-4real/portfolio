@@ -1,6 +1,6 @@
 # Aditya Sinha — Portfolio
 
-A cinematic, editorial-monochrome portfolio for an AI/ML engineer, backend developer, and data scientist. Scroll-driven 3D camera, custom GLSL shaders, film grain, and magnetic UI — built to feel like a designed object, not a template.
+A cinematic, editorial-monochrome portfolio for an AI/ML engineer, backend developer, and data scientist. Scroll-driven 3D camera, custom GLSL shaders, film grain, magnetic UI, and an interactive football tactics board you can play in 2D or 3D — built to feel like a designed object, not a template.
 
 **Repo:** [github.com/adityasinha-4real/portfolio](https://github.com/adityasinha-4real/portfolio)
 
@@ -9,10 +9,10 @@ A cinematic, editorial-monochrome portfolio for an AI/ML engineer, backend devel
 - **Next.js 15** (App Router) + **React 19**
 - **TypeScript**, strict mode
 - **Tailwind CSS** with a custom editorial type scale
-- **@react-three/fiber** + **@react-three/drei** + **three.js** for the 3D hero
+- **three.js** — through **@react-three/fiber** for the hero, and directly for the 3D tactics board
+- **d3-delaunay** for the tactics board's space overlay
 - **Framer Motion** for UI motion, custom cursor, and magnetic buttons
 - **Lenis** smooth scrolling
-- **GSAP** included for advanced scroll timelines
 - Custom **GLSL** shaders (fresnel + simplex noise displacement)
 - **lucide-react** icons
 
@@ -20,14 +20,27 @@ A cinematic, editorial-monochrome portfolio for an AI/ML engineer, backend devel
 
 - **Loader** — particle assembly + wordmark clip reveal on first load
 - **Hero** — fixed R3F canvas behind a scroll+mouse-driven camera, shader figure, particle field, and portrait
-- **About** — editorial two-column layout with pillars and a parallax marker
-- **Projects** — sticky metadata rail, parallax visuals, generated architecture diagrams, per-project metrics
-- **Tech** — interactive SVG constellation of the stack with hover states
+- **About** — editorial two-column layout with pillars, a parallax marker, and the [tactics board](#tactics-board)
+- **Projects** — sticky metadata rail, parallax visuals, and generated architecture diagrams
+- **Tech** — the stack as three marquee rows scrolling in alternating directions
 - **Experience** — scroll-driven timeline with a progress line
 - **Contact** — large closing statement, social channel grid, and a working contact form (Web3Forms)
 - **Navigation** — top nav with a resume download button and a links dropdown (email, GitHub, LinkedIn, X, hosted resume)
 - **Cursor** — custom cursor with magnetic targets and contextual labels
 - **Grain** — SVG turbulence overlay for texture
+
+## Tactics Board
+
+The About section includes an interactive board that walks through a False 9 move between two 4-3-3s, one captioned step at a time.
+
+- **Playback** — plays once when it scrolls into view, with play/pause, reset, and a dot to jump to each step
+- **Move anyone** — drag a player, or focus one and use the arrow keys (1 m per press, 5 m with Shift)
+- **Overlays** — *Offside* draws the offside line, *Space* shows which team is closest to each part of the pitch
+- **3D view** — a 2D/3D switch with Broadcast, Tactical, and False 9 cameras; drag empty space to orbit
+
+3D is offered on screens at least 900px wide with a fine pointer and WebGL 2. Everywhere else, and if 3D fails to load or loses its context, the board stays in 2D.
+
+Both views share one state hook, [useTacticsBoard.ts](src/components/tactics/useTacticsBoard.ts), so switching keeps the move and any players you've dragged.
 
 ## Getting Started
 
@@ -53,7 +66,7 @@ Then open [http://localhost:3000](http://localhost:3000).
 | `npm run dev` | Start the dev server |
 | `npm run build` | Production build |
 | `npm run start` | Serve the production build |
-| `npm run lint` | Lint with ESLint |
+| `npm run lint` | Lint with ESLint (no config is committed yet, so the first run prompts for one) |
 | `npm run typecheck` | Type-check with `tsc --noEmit` |
 
 ## Deploy (Vercel)
@@ -67,6 +80,8 @@ Import this repo at [vercel.com/new](https://vercel.com/new), add the environmen
 - **Type scale**: [tailwind.config.ts](tailwind.config.ts) — `colossal`, `editorial`, `title`, `micro`
 - **Fonts**: [src/app/layout.tsx](src/app/layout.tsx) — Fraunces / Inter / JetBrains Mono
 - **3D hero**: [src/components/canvas/HeroCanvas.tsx](src/components/canvas/HeroCanvas.tsx), [HeroFigure.tsx](src/components/canvas/HeroFigure.tsx), and [CameraRig.tsx](src/components/canvas/CameraRig.tsx) (`CAMERA_KEYFRAMES`)
+- **Tactics move**: [src/constants/tactics.ts](src/constants/tactics.ts) — players, starting positions, steps, and captions, in metres on a 105 × 68 pitch
+- **3D board**: [src/components/tactics/three/](src/components/tactics/three/) — scene, cameras, pitch, tokens, ball, arrows, and overlays
 - **Shaders**: [src/shaders/figure.vert.ts](src/shaders/figure.vert.ts) and [figure.frag.ts](src/shaders/figure.frag.ts)
 - **Loader timing**: [src/components/loader/Loader.tsx](src/components/loader/Loader.tsx) — `DURATION_MS`
 - **Resume**: replace [public/resume.pdf](public/resume.pdf); the nav download button and the hosted-resume link in the Links dropdown are both wired in [src/components/ui/Navigation.tsx](src/components/ui/Navigation.tsx)
@@ -80,7 +95,10 @@ Import this repo at [vercel.com/new](https://vercel.com/new), add the environmen
 
 ## Performance
 
-- Single, fixed, persistent R3F canvas — no re-mounts between sections
+- One fixed, persistent R3F canvas for the hero — no re-mounts between sections
+- Tactics board code loads only as its section approaches; the 3D view loads separately, on demand
+- The 3D board renders only when something changes, and releases its WebGL context when closed
+- The hero canvas pauses while the 3D board's card covers most of the screen
 - DPR capped at 1.75 (1.4 on mobile)
 - Simplex noise implemented in GLSL, not JS
 - Particle field is a single `BufferGeometry` — one draw call
@@ -90,9 +108,10 @@ Import this repo at [vercel.com/new](https://vercel.com/new), add the environmen
 ## Accessibility
 
 - Semantic sections and headings
-- Reduced-motion honored (Lenis disabled, animation durations collapsed)
+- Reduced-motion honored (Lenis disabled, animation durations collapsed, tactics board doesn't autoplay and its steps and cameras cut instead of animating)
 - Custom cursor only on `pointer: fine`
 - Keyboard navigation on all links
+- Tactics board players are focusable, labelled, and movable by keyboard in both 2D and 3D; step captions are announced once you take control
 
 ## License
 
