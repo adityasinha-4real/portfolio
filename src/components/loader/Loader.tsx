@@ -58,7 +58,7 @@ export function Loader() {
           <div className="absolute inset-x-8 bottom-8">
             <div className="flex justify-between font-mono text-micro uppercase text-ash">
               <span>Preloading assets</span>
-              <span>Aditya Sinha / MMXXVI</span>
+              <span>Aditya Sinha / MMXXVII</span>
             </div>
             <div className="mt-3 h-px w-full bg-bone/10">
               <motion.div

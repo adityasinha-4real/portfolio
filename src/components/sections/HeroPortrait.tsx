@@ -52,7 +52,7 @@ export function HeroPortrait() {
 
         <div className="mt-3 flex items-center justify-between px-1 font-mono text-[9px] uppercase tracking-widest text-bone/50">
           <span>Ref-00 · Self</span>
-          <span>Ind / MMXXVI</span>
+          <span>Ind / MMXXVII</span>
         </div>
       </motion.div>
     </motion.div>

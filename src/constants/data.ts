@@ -9,7 +9,7 @@ export const IDENTITY = {
 } as const;
 
 export const HERO = {
-  eyebrow: "REF-01 · Portfolio · MMXXVI",
+  eyebrow: "REF-01 · Portfolio · MMXXVII",
   wordmark: "ADITYA SINHA",
   headline: ["Models", "that learn.", "Systems", "that scale."],
   subline:

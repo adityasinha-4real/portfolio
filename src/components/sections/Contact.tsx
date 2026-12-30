@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, FormEvent } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useRef, useState, FormEvent } from "react";
+import { motion, MotionConfig, useReducedMotion } from "framer-motion";
 import { CONTACT, IDENTITY } from "@/constants/data";
+import { foldToBird } from "@/components/contact/foldToBird";
 import { MagneticButton } from "@/components/ui/MagneticButton";
 import { Reveal, RevealText } from "@/components/ui/Reveal";
 import { ArrowUpRight, Github, Linkedin, MapPin, Send, Twitter, type LucideIcon } from "lucide-react";
@@ -69,21 +70,7 @@ export function Contact() {
       <div className="border-t border-bone/10 px-8 py-24">
         <div className="mx-auto max-w-[1600px]">
           <Reveal>
-            <div className="mx-auto max-w-2xl rounded-2xl bg-gradient-to-br from-bone/40 via-bone/10 to-bone/5 p-px shadow-[0_40px_100px_-50px_rgba(0,0,0,0.8),0_0_160px_-30px_rgba(244,241,234,0.2)]">
-              <div className="rounded-[calc(1rem-1px)] bg-[#141311] p-10 sm:p-14">
-                <div className="flex items-center gap-3 font-mono text-micro uppercase text-bone/40">
-                  <motion.span
-                    animate={{ opacity: [1, 0.25, 1], scale: [1, 1.4, 1] }}
-                    transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
-                    className="h-1.5 w-1.5 rounded-full bg-rust"
-                  />
-                  Or, write directly
-                </div>
-                <div className="mt-8">
-                  <ContactForm />
-                </div>
-              </div>
-            </div>
+            <MessageCard />
           </Reveal>
         </div>
       </div>
@@ -91,7 +78,7 @@ export function Contact() {
       {/* Footer rail */}
       <footer className="border-t border-bone/10 px-8 py-8">
         <div className="mx-auto flex max-w-[1600px] items-center justify-between font-mono text-micro uppercase text-bone/40">
-          <div>© MMXXVI — {IDENTITY.name}</div>
+          <div>© MMXXVII — {IDENTITY.name}</div>
           <div>From idea → model → product.</div>
           <WaveText text="End of transmission" />
         </div>
@@ -100,9 +87,143 @@ export function Contact() {
   );
 }
 
-function ContactForm() {
+/** The card's own colours. Nothing outside it uses them. */
+const HUD_TOKENS =
+  "[--hud:#3DFFA2] [--hud-card:#0B0E0C] [--hud-text:#F4F1EA] [--hud-muted:#8E8C90] [--hud-line:#6B6A70] [--hud-error:#FF8A6B]";
+
+/** Each corner, and how far outside it the bracket starts. */
+const CORNERS = [
+  { edges: "left-0 top-0 border-l-2 border-t-2", x: -12, y: -12 },
+  { edges: "right-0 top-0 border-r-2 border-t-2", x: 12, y: -12 },
+  { edges: "bottom-0 left-0 border-b-2 border-l-2", x: -12, y: 12 },
+  { edges: "bottom-0 right-0 border-b-2 border-r-2", x: 12, y: 12 },
+] as const;
+
+/**
+ * Settle into the corners once, late enough to be seen through the card's own
+ * fade, and reach further along the edges while the form has focus.
+ */
+function CornerBrackets() {
+  return (
+    <MotionConfig reducedMotion="user">
+      <motion.div
+        aria-hidden
+        initial="outside"
+        whileInView="settled"
+        viewport={{ once: true, amount: 0.3 }}
+        className="pointer-events-none absolute inset-0 drop-shadow-[0_0_10px_rgba(61,255,162,0.28)]"
+      >
+        {CORNERS.map(({ edges, x, y }) => (
+          <motion.span
+            key={edges}
+            variants={{ outside: { x, y }, settled: { x: 0, y: 0 } }}
+            transition={{ duration: 0.5, ease: "easeOut", delay: 0.6 }}
+            className={`absolute h-[28px] w-[28px] border-[color:var(--hud)] transition-[width,height] duration-200 ease-out group-focus-within/card:h-[40px] group-focus-within/card:w-[40px] ${edges}`}
+          />
+        ))}
+      </motion.div>
+    </MotionConfig>
+  );
+}
+
+/**
+ * The form's card. Once a message is sent it folds into a bird and flies off,
+ * leaving a note in its place. With reduced motion the note simply appears.
+ */
+function MessageCard() {
+  const [phase, setPhase] = useState<"form" | "folding" | "sent">("form");
+  const [covered, setCovered] = useState(false);
+  const reduced = useReducedMotion();
+  const cardRef = useRef<HTMLDivElement>(null);
+  const noteRef = useRef<HTMLDivElement>(null);
+  const stop = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => stop.current?.(), []);
+
+  // The button that had focus is gone, so carry the visitor to the note.
+  useEffect(() => {
+    if (phase === "sent") noteRef.current?.focus({ preventScroll: true });
+  }, [phase]);
+
+  const onSent = () => {
+    if (reduced || !cardRef.current) {
+      setCovered(true);
+      setPhase("sent");
+      return;
+    }
+    setPhase("folding");
+    stop.current = foldToBird({
+      target: cardRef.current,
+      onCovered: () => setCovered(true),
+      onTakeOff: () => setPhase("sent"),
+    });
+  };
+
+  const writeAnother = () => {
+    setCovered(false);
+    setPhase("form");
+  };
+
+  return (
+    <div className={`relative mx-auto max-w-2xl ${HUD_TOKENS}`}>
+      <motion.div
+        ref={cardRef}
+        initial={false}
+        animate={{ opacity: covered ? 0 : 1 }}
+        transition={{ duration: covered ? 0 : 0.5 }}
+        className={`group/card relative bg-[color:var(--hud-card)] p-10 text-[color:var(--hud-text)] sm:p-14 ${
+          covered ? "invisible" : ""
+        } ${phase === "folding" ? "pointer-events-none" : ""}`}
+      >
+        <CornerBrackets />
+        <div className="flex items-center gap-3 font-mono text-micro uppercase text-[color:var(--hud)]">
+          <motion.span
+            animate={{ opacity: [1, 0.25, 1], scale: [1, 1.4, 1] }}
+            transition={{ duration: 1.8, repeat: Infinity, ease: "easeInOut" }}
+            className="h-1.5 w-1.5 rounded-full bg-[color:var(--hud)]"
+          />
+          Or, write directly
+        </div>
+        <div className="mt-8">
+          <ContactForm onSent={onSent} />
+        </div>
+      </motion.div>
+
+      {phase === "sent" && (
+        <motion.div
+          ref={noteRef}
+          tabIndex={-1}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: reduced ? 0 : 0.8, delay: reduced ? 0 : 0.5 }}
+          className="absolute inset-0 flex items-center justify-center text-center outline-none"
+        >
+          {/* Solid, because the hero figure drifts behind it. */}
+          <div className="group/card relative flex flex-col items-center gap-6 bg-[color:var(--hud-card)] px-8 py-10 sm:px-14">
+            <CornerBrackets />
+            <p
+              role="status"
+              className="font-mono text-lg uppercase tracking-widest text-[color:var(--hud)] sm:text-2xl"
+            >
+              Sent, I&apos;ll reply soon.
+            </p>
+            <button
+              type="button"
+              onClick={writeAnother}
+              className="font-mono text-micro uppercase text-[color:var(--hud-muted)] underline underline-offset-4 transition-colors hover:text-[color:var(--hud-text)]"
+            >
+              Write another
+            </button>
+          </div>
+        </motion.div>
+      )}
+    </div>
+  );
+}
+
+function ContactForm({ onSent }: { onSent: () => void }) {
   const [values, setValues] = useState({ name: "", email: "", message: "" });
-  const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "sending" | "error">("idle");
 
   const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -121,8 +242,9 @@ function ContactForm() {
       });
       const data = await res.json();
       if (data.success) {
-        setStatus("sent");
+        setStatus("idle");
         setValues({ name: "", email: "", message: "" });
+        onSent();
       } else {
         setStatus("error");
       }
@@ -132,17 +254,14 @@ function ContactForm() {
   };
 
   const fieldClass =
-    "peer w-full border-b border-bone/15 bg-transparent py-3 font-display text-lg font-light text-bone outline-none transition-colors placeholder:text-bone/25 placeholder:transition-opacity placeholder:duration-[250ms] focus:border-bone/60 focus:placeholder:text-bone/10 focus-visible:border-bone/60";
-
-  const underlineClass =
-    "pointer-events-none absolute inset-x-0 bottom-0 h-px origin-left scale-x-0 bg-rust transition-transform duration-[250ms] ease-out peer-focus:scale-x-100 peer-focus-visible:scale-x-100";
+    "w-full border-b border-[color:var(--hud-line)] bg-transparent py-3 font-display text-lg font-light text-[color:var(--hud-text)] outline-none transition placeholder:text-[color:var(--hud-muted)] placeholder:opacity-100 focus:border-[color:var(--hud)] focus:shadow-[0_8px_14px_-8px_var(--hud)]";
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
       <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
         <div>
-          <label className="font-mono text-micro font-bold uppercase text-bone/70">Name</label>
-          <div className="relative mt-2">
+          <label className="font-mono text-micro font-bold uppercase text-[color:var(--hud-text)]">Name</label>
+          <div className="mt-2">
             <input
               required
               value={values.name}
@@ -150,12 +269,11 @@ function ContactForm() {
               placeholder="Your name"
               className={fieldClass}
             />
-            <span aria-hidden className={underlineClass} />
           </div>
         </div>
         <div>
-          <label className="font-mono text-micro font-bold uppercase text-bone/70">Email</label>
-          <div className="relative mt-2">
+          <label className="font-mono text-micro font-bold uppercase text-[color:var(--hud-text)]">Email</label>
+          <div className="mt-2">
             <input
               required
               type="email"
@@ -164,44 +282,37 @@ function ContactForm() {
               placeholder="you@domain.com"
               className={fieldClass}
             />
-            <span aria-hidden className={underlineClass} />
           </div>
         </div>
       </div>
 
       <div>
-        <label className="font-mono text-micro font-bold uppercase text-bone/70">Message</label>
-        <div className="relative mt-2">
+        <label className="font-mono text-micro font-bold uppercase text-[color:var(--hud-text)]">Message</label>
+        <div className="mt-2">
           <textarea
             required
             rows={4}
             value={values.message}
             onChange={(e) => setValues((v) => ({ ...v, message: e.target.value }))}
             placeholder="What are you building?"
-            className={`resize-none ${fieldClass}`}
+            className={`block resize-none ${fieldClass}`}
           />
-          <span aria-hidden className={underlineClass} />
         </div>
       </div>
 
-      <div className="flex items-center gap-4">
+      <div className="flex flex-wrap items-center gap-4">
         <MagneticButton
           type="submit"
           disabled={status === "sending"}
           cursorLabel="Send"
-          className="rounded-lg bg-bone px-6 py-3 !text-ink transition-colors hover:bg-white disabled:opacity-50"
+          className="rounded-full bg-[color:var(--hud)] px-6 py-3 text-[#0A0908] transition-shadow focus-visible:shadow-[0_0_24px_-2px_var(--hud)] enabled:hover:shadow-[0_0_24px_-2px_var(--hud)] disabled:opacity-50"
         >
           <span>{status === "sending" ? "Sending…" : "Send message"}</span>
           <Send size={14} />
         </MagneticButton>
 
-        {status === "sent" && (
-          <span className="font-mono text-micro uppercase text-bone/60">
-            Sent — I&apos;ll reply soon.
-          </span>
-        )}
         {status === "error" && (
-          <span className="font-mono text-micro uppercase text-rust">
+          <span className="font-mono text-micro uppercase text-[color:var(--hud-error)]">
             Something went wrong — email me directly instead.
           </span>
         )}
