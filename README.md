@@ -1,6 +1,6 @@
 # Aditya Sinha — Portfolio
 
-A cinematic, editorial-monochrome portfolio for an AI/ML engineer, backend developer, and data scientist. Scroll-driven 3D camera, custom GLSL shaders, film grain, magnetic UI, and an interactive football tactics board you can play in 2D or 3D — built to feel like a designed object, not a template.
+A cinematic, editorial-monochrome portfolio for an AI/ML engineer, backend developer, and data scientist. Scroll-driven 3D camera, custom GLSL shaders, film grain, magnetic UI, and an interactive 3D football tactics board — built to feel like a designed object, not a template.
 
 **Repo:** [github.com/adityasinha-4real/portfolio](https://github.com/adityasinha-4real/portfolio)
 
@@ -9,8 +9,7 @@ A cinematic, editorial-monochrome portfolio for an AI/ML engineer, backend devel
 - **Next.js 15** (App Router) + **React 19**
 - **TypeScript**, strict mode
 - **Tailwind CSS** with a custom editorial type scale
-- **three.js** — through **@react-three/fiber** for the hero, and directly for the 3D tactics board
-- **d3-delaunay** for the tactics board's space overlay
+- **three.js** — through **@react-three/fiber** for the hero, and directly for the tactics board
 - **Framer Motion** for UI motion, custom cursor, and magnetic buttons
 - **Lenis** smooth scrolling
 - Custom **GLSL** shaders (fresnel + simplex noise displacement)
@@ -31,16 +30,14 @@ A cinematic, editorial-monochrome portfolio for an AI/ML engineer, backend devel
 
 ## Tactics Board
 
-The About section includes an interactive board that walks through a False 9 move between two 4-3-3s, one captioned step at a time.
+The About section includes an interactive 3D board that walks through a False 9 move between two 4-3-3s, one captioned step at a time.
 
 - **Playback** — plays once when it scrolls into view, with play/pause, reset, and a dot to jump to each step
 - **Move anyone** — drag a player, or focus one and use the arrow keys (1 m per press, 5 m with Shift)
 - **Overlays** — *Offside* draws the offside line, *Space* shows which team is closest to each part of the pitch
-- **3D view** — a 2D/3D switch with Broadcast, Tactical, and False 9 cameras; drag empty space to orbit
+- **Cameras** — Broadcast (the default), Tactical (straight down), and False 9; drag empty space to orbit
 
-3D is offered on screens at least 900px wide with a fine pointer and WebGL 2. Everywhere else, and if 3D fails to load or loses its context, the board stays in 2D.
-
-Both views share one state hook, [useTacticsBoard.ts](src/components/tactics/useTacticsBoard.ts), so switching keeps the move and any players you've dragged.
+The board needs WebGL 2. If it can't draw, or loses its context, it shows a message with a retry button. The move and any dragged players live in [useTacticsBoard.ts](src/components/tactics/useTacticsBoard.ts), separate from the renderer.
 
 ## Getting Started
 
@@ -96,9 +93,9 @@ Import this repo at [vercel.com/new](https://vercel.com/new), add the environmen
 ## Performance
 
 - One fixed, persistent R3F canvas for the hero — no re-mounts between sections
-- Tactics board code loads only as its section approaches; the 3D view loads separately, on demand
-- The 3D board renders only when something changes, and releases its WebGL context when closed
-- The hero canvas pauses while the 3D board's card covers most of the screen
+- Tactics board code loads only as its section approaches
+- The 3D board renders only when something changes, and stops while off screen
+- The hero canvas pauses while the board's card covers most of the screen
 - DPR capped at 1.75 (1.4 on mobile)
 - Simplex noise implemented in GLSL, not JS
 - Particle field is a single `BufferGeometry` — one draw call
@@ -111,7 +108,7 @@ Import this repo at [vercel.com/new](https://vercel.com/new), add the environmen
 - Reduced-motion honored (Lenis disabled, animation durations collapsed, tactics board doesn't autoplay and its steps and cameras cut instead of animating)
 - Custom cursor only on `pointer: fine`
 - Keyboard navigation on all links
-- Tactics board players are focusable, labelled, and movable by keyboard in both 2D and 3D; step captions are announced once you take control
+- Tactics board players are focusable, labelled, and movable by keyboard; step captions are announced once you take control
 
 ## License
 

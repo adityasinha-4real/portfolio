@@ -2,19 +2,14 @@
 
 import { useInView, useReducedMotion } from "framer-motion";
 import { Pause, Play, RotateCcw } from "lucide-react";
-import dynamic from "next/dynamic";
-import { Component, useEffect, useRef, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { INTRO, STEPS } from "@/constants/tactics";
 import { cn } from "@/utils/eases";
 import { setHeroPaused } from "@/utils/heroPause";
 import { FRAME } from "./frame";
-import { TacticsBoard2D } from "./TacticsBoard2D";
+import { TacticsBoard3D } from "./TacticsBoard3D";
 import type { Preset } from "./three/camera";
-import { use3DView } from "./use3DView";
 import { useTacticsBoard } from "./useTacticsBoard";
-
-const load3D = () => import("./TacticsBoard3D");
-const TacticsBoard3D = dynamic(() => load3D().then((m) => m.TacticsBoard3D), { ssr: false });
 
 const CAMERAS: readonly { preset: Preset; label: string }[] = [
   { preset: "broadcast", label: "Broadcast" },
@@ -22,10 +17,7 @@ const CAMERAS: readonly { preset: Preset; label: string }[] = [
   { preset: "false9", label: "False 9" },
 ];
 
-/** Fetches 3D early. A failure here is retried, and handled, on click. */
-const prefetch3D = () => void load3D().catch(() => {});
-
-/** The board's frame: captions, controls and whichever view is showing. */
+/** The board's frame: the 3D pitch, captions and controls. */
 export function TacticsBoard() {
   const rootRef = useRef<HTMLDivElement>(null);
   const reduced = useReducedMotion() ?? false;
@@ -35,20 +27,25 @@ export function TacticsBoard() {
   const board = useTacticsBoard({ visible, reduced });
   const { cursor, playing, play, pause, playStep, reset, engaged, engage } = board;
   const { showOffside, setShowOffside, showSpace, setShowSpace } = board;
-  const three = use3DView({ visible, reduced });
+  const [camera, setCamera] = useState<{ preset: Preset }>({ preset: "broadcast" });
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
+  const ready = status === "ready";
+  const view = useMemo(() => ({ visible, reduced, camera }), [visible, reduced, camera]);
+  const onReady = useCallback(() => setStatus("ready"), []);
+  const onLost = useCallback(() => setStatus("failed"), []);
   const autoplayed = useRef(false);
 
   useEffect(() => {
-    if (!halfVisible || reduced || engaged || autoplayed.current) return;
+    if (!ready || !halfVisible || reduced || engaged || autoplayed.current) return;
     autoplayed.current = true;
     play();
-  }, [halfVisible, reduced, engaged, play]);
+  }, [ready, halfVisible, reduced, engaged, play]);
 
-  // While 3D is up and its opaque card hides most of the screen, the hero
+  // While the board's opaque card hides most of the screen, the hero
   // canvas behind it can rest.
   useEffect(() => {
     const cover = rootRef.current?.closest("[data-covers-hero]");
-    if (!three.showing || !cover) return;
+    if (!ready || !cover) return;
     const observer = new IntersectionObserver(
       ([{ intersectionRect: seen }]) => {
         const share = (seen.width * seen.height) / (window.innerWidth * window.innerHeight);
@@ -61,7 +58,7 @@ export function TacticsBoard() {
       observer.disconnect();
       setHeroPaused(false);
     };
-  }, [three.showing]);
+  }, [ready]);
 
   /** Wraps a control so using it counts as the visitor taking over. */
   const take = (fn: () => void) => () => {
@@ -74,44 +71,28 @@ export function TacticsBoard() {
   return (
     <div ref={rootRef}>
       <div className={cn(FRAME.pitchPad, "relative")}>
-        <div className={FRAME.pitch}>
-          <TacticsBoard2D board={board} hidden={three.showing} />
-        </div>
-        {three.mounted && (
-          <Fallback onError={three.fail}>
-            <TacticsBoard3D
-              board={board}
-              view={three.view}
-              onReady={three.ready}
-              onOverhead={three.close}
-              onLost={three.fail}
-            />
-          </Fallback>
-        )}
-        {three.showing && three.wanted && (
-          <div
-            role="group"
-            aria-label="Camera"
-            className="absolute left-2 top-2 flex rounded-full border border-bone/15 bg-ink/85"
-          >
-            {CAMERAS.map(({ preset, label }) => (
-              <button
-                key={preset}
-                type="button"
-                data-cursor=""
-                aria-pressed={three.view.camera.preset === preset}
-                onClick={() => three.setCamera({ preset })}
-                className={cn(
-                  "h-7 rounded-full px-2.5 font-mono text-[10px] uppercase tracking-wider outline-none transition-colors focus-visible:ring-1 focus-visible:ring-bone",
-                  three.view.camera.preset === preset
-                    ? "bg-bone/15 text-bone"
-                    : "text-bone/60 hover:text-bone"
-                )}
-              >
-                {label}
-              </button>
-            ))}
+        <div className={FRAME.pitch} />
+        {status === "failed" ? (
+          <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 p-6 text-center">
+            <p className="text-sm text-bone/60">The 3D board couldn&apos;t be drawn. It needs WebGL.</p>
+            <button
+              type="button"
+              data-cursor=""
+              onClick={() => setStatus("loading")}
+              className="h-9 rounded-full border border-bone/20 px-4 font-mono text-micro uppercase text-bone/75 outline-none transition-colors hover:border-bone/50 hover:text-bone focus-visible:ring-1 focus-visible:ring-bone"
+            >
+              Try again
+            </button>
           </div>
+        ) : (
+          <TacticsBoard3D board={board} view={view} onReady={onReady} onLost={onLost} />
+        )}
+        {ready && (
+          <Cameras
+            preset={camera.preset}
+            onChange={(preset) => setCamera({ preset })}
+            className="absolute left-2 top-2 hidden bg-ink/85 lg:flex"
+          />
         )}
       </div>
 
@@ -123,11 +104,15 @@ export function TacticsBoard() {
           <p className="mt-2 text-sm leading-snug text-bone/75">{step?.caption ?? INTRO}</p>
         </div>
 
-        {/* With the view switch on the same line, everything sits a little closer. */}
-        <div
-          data-tight={three.offered ? "" : undefined}
-          className="group/controls flex flex-col xl:flex-row xl:items-center xl:justify-between xl:gap-4 xl:data-[tight]:gap-2"
-        >
+        <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between xl:gap-4">
+          {/* Small pitches have no room to spare, so the cameras sit down here. */}
+          {ready && (
+            <Cameras
+              preset={camera.preset}
+              onChange={(preset) => setCamera({ preset })}
+              className="flex lg:hidden"
+            />
+          )}
           <div className="flex items-center">
             <IconButton label={playing ? "Pause" : "Play"} onClick={take(playing ? pause : play)}>
               {playing ? <Pause size={16} /> : <Play size={16} />}
@@ -141,7 +126,7 @@ export function TacticsBoard() {
                   onClick={take(() => playStep(i + 1))}
                   aria-label={`Step ${i + 1}: ${s.caption}`}
                   aria-current={cursor.step === i + 1 ? "step" : undefined}
-                  className="group flex h-11 min-w-0 flex-1 items-center justify-center rounded-full outline-none focus-visible:ring-1 focus-visible:ring-bone xl:w-7 xl:flex-none xl:group-data-[tight]/controls:w-6"
+                  className="group flex h-11 min-w-0 flex-1 items-center justify-center rounded-full outline-none focus-visible:ring-1 focus-visible:ring-bone xl:w-7 xl:flex-none"
                 >
                   <span
                     className={cn(
@@ -157,20 +142,6 @@ export function TacticsBoard() {
             </IconButton>
           </div>
           <div className="flex gap-2">
-            {three.offered && (
-              <div
-                role="group"
-                aria-label="View"
-                className="flex h-11 shrink-0 rounded-full border border-bone/20 xl:h-9"
-              >
-                <Segment on={!three.wanted} onClick={three.leave}>
-                  2D
-                </Segment>
-                <Segment on={three.wanted} onClick={three.open} onIntent={prefetch3D}>
-                  3D
-                </Segment>
-              </div>
-            )}
             <Toggle on={showOffside} onChange={setShowOffside}>
               Offside
             </Toggle>
@@ -184,46 +155,37 @@ export function TacticsBoard() {
   );
 }
 
-/** Any error in the 3D view, including failing to load it, returns to 2D. */
-class Fallback extends Component<{ onError: () => void; children: ReactNode }> {
-  state = { failed: false };
-  static getDerivedStateFromError() {
-    return { failed: true };
-  }
-  componentDidCatch() {
-    this.props.onError();
-  }
-  render() {
-    return this.state.failed ? null : this.props.children;
-  }
-}
-
-function Segment({
-  on,
-  onClick,
-  onIntent,
-  children,
+function Cameras({
+  preset: current,
+  onChange,
+  className,
 }: {
-  on: boolean;
-  onClick: () => void;
-  onIntent?: () => void;
-  children: ReactNode;
+  preset: Preset;
+  onChange: (preset: Preset) => void;
+  className: string;
 }) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      data-cursor=""
-      onClick={onClick}
-      onPointerEnter={onIntent}
-      onFocus={onIntent}
-      className={cn(
-        "rounded-full px-2.5 font-mono text-micro uppercase outline-none transition-colors focus-visible:ring-1 focus-visible:ring-bone",
-        on ? "bg-bone text-ink" : "text-bone/60 hover:text-bone"
-      )}
+    <div
+      role="group"
+      aria-label="Camera"
+      className={cn("rounded-full border border-bone/15", className)}
     >
-      {children}
-    </button>
+      {CAMERAS.map(({ preset, label }) => (
+        <button
+          key={preset}
+          type="button"
+          data-cursor=""
+          aria-pressed={current === preset}
+          onClick={() => onChange(preset)}
+          className={cn(
+            "h-10 flex-1 rounded-full px-2.5 font-mono text-[10px] uppercase tracking-wider outline-none transition-colors focus-visible:ring-1 focus-visible:ring-bone lg:h-7",
+            current === preset ? "bg-bone/15 text-bone" : "text-bone/60 hover:text-bone"
+          )}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -242,7 +204,7 @@ function IconButton({
       aria-label={label}
       data-cursor=""
       onClick={onClick}
-      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-bone/75 outline-none transition-colors hover:text-bone focus-visible:ring-1 focus-visible:ring-bone xl:group-data-[tight]/controls:w-9"
+      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-bone/75 outline-none transition-colors hover:text-bone focus-visible:ring-1 focus-visible:ring-bone"
     >
       {children}
     </button>
@@ -265,7 +227,7 @@ function Toggle({
       data-cursor=""
       onClick={() => onChange(!on)}
       className={cn(
-        "h-11 flex-1 rounded-full border px-4 font-mono text-micro uppercase outline-none transition-colors focus-visible:ring-1 focus-visible:ring-bone xl:h-9 xl:flex-none xl:group-data-[tight]/controls:px-3",
+        "h-11 flex-1 rounded-full border px-4 font-mono text-micro uppercase outline-none transition-colors focus-visible:ring-1 focus-visible:ring-bone xl:h-9 xl:flex-none",
         on
           ? "border-bone bg-bone text-ink"
           : "border-bone/20 text-bone/60 hover:border-bone/50 hover:text-bone"

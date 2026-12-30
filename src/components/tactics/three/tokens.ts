@@ -21,6 +21,9 @@ export const BADGE_RADIUS = 1.5;
 /** Centre of the number badge when the tokens stand at full height. */
 export const BADGE_Y = BODY_HEIGHT + BADGE_RADIUS + 0.2;
 
+/** Badges never get smaller than this on screen, so phones can read them. */
+const MIN_BADGE_PX = 7;
+
 const COLUMNS = 4;
 const ROWS = 3;
 const CELL = 128;
@@ -54,13 +57,18 @@ function numberAtlas() {
 const badgeVertex = /* glsl */ `
   attribute vec2 aPlayer; // number, 1 for our team
   uniform float uLift;
+  uniform float uRise;
+  uniform float uMinSize; // smallest radius, in metres per metre of depth
   varying vec2 vUv;
   varying vec2 vPlayer;
   void main() {
     vUv = uv;
     vPlayer = aPlayer;
     vec4 centre = modelViewMatrix * vec4(instanceMatrix[3].x, uLift, instanceMatrix[3].z, 1.0);
-    centre.xy += position.xy;
+    float size = max(1.0, uMinSize * -centre.z / ${BADGE_RADIUS.toFixed(2)});
+    // Grow upwards, so the base stays in sight.
+    centre.y += (size - 1.0) * ${BADGE_RADIUS.toFixed(2)} * uRise;
+    centre.xy += position.xy * size;
     gl_Position = projectionMatrix * centre;
   }
 `;
@@ -90,8 +98,8 @@ const badgeFragment = /* glsl */ `
 `;
 
 /**
- * Tokens stand up as the camera tilts: `rise` 0 lies flat, like the 2D discs,
- * and 1 is full height.
+ * Tokens stand up as the camera tilts: `rise` 0 lies flat and 1 is
+ * full height.
  */
 export function createTokens() {
   const group = new Group();
@@ -138,6 +146,7 @@ export function createTokens() {
     uRust: { value: raw(RUST) },
     uRise: { value: 0 },
     uLift: { value: 0 },
+    uMinSize: { value: 0 },
   };
   const badges = new InstancedMesh(
     quad,
@@ -165,6 +174,10 @@ export function createTokens() {
   return {
     group,
     atlas,
+    /** `perPixel` is how many metres a pixel covers, one metre away. */
+    resize(perPixel: number) {
+      uniforms.uMinSize.value = MIN_BADGE_PX * perPixel;
+    },
     update(live: Live, rise: number) {
       for (const { mesh, ids } of teams) {
         for (let i = 0; i < ids.length; i++) {

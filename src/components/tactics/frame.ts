@@ -2,5 +2,5 @@
 export const FRAME = {
   pitch: "relative aspect-[105/68] w-full",
   pitchPad: "rounded-xl border border-bone/10 bg-ink p-[3.5%]",
-  panel: "h-[13.5rem] sm:h-[12.5rem] xl:h-[8.5rem]",
+  panel: "h-[17rem] sm:h-[15.5rem] lg:h-[12.5rem] xl:h-[8.5rem]",
 } as const;

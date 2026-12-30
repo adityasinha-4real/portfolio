@@ -1,4 +1,3 @@
-import { Delaunay } from "d3-delaunay";
 import {
   PITCH,
   PLAYERS,
@@ -10,7 +9,7 @@ import {
   type Team,
 } from "@/constants/tactics";
 
-/** Tactical maths shared by both views. Nothing here knows how it is drawn. */
+/** Tactical maths for the board. Nothing here knows how it is drawn. */
 
 export type Positions = Record<PlayerId, Point>;
 
@@ -26,14 +25,14 @@ export type Live = {
   /** The step being played (0 before the move) and how far through it we are. */
   step: number;
   progress: number;
-  /** Changes on every jump, so views know the ball did not travel there. */
+  /** Changes on every jump, so the scene knows the ball did not travel there. */
   run: number;
 };
 
 export const TEAM_NAME: Record<Team, string> = { us: "Our team", them: "Opponent" };
 export const BY_ID = Object.fromEntries(PLAYERS.map((p) => [p.id, p])) as Record<PlayerId, Player>;
 
-/** Disc radius in metres at desktop sizes. */
+/** Radius of a player's base, in metres. */
 export const DISC_R = 2.1;
 
 /** Where the ball is on the pitch, ignoring the offset beside a disc. */
@@ -58,17 +57,6 @@ export function offsideLine(live: Live) {
     }
   }
   return Math.min(PITCH.width, Math.max(second, ballPosition(live).x, PITCH.width / 2));
-}
-
-/** The area closest to each player, as SVG paths in PLAYERS order. */
-export function spaceCells(players: Positions): string[] {
-  const voronoi = Delaunay.from(
-    PLAYERS,
-    (p) => players[p.id].x,
-    (p) => players[p.id].y
-  ).voronoi([0, 0, PITCH.width, PITCH.height]);
-  // A player exactly on top of another has no cell.
-  return PLAYERS.map((_, i) => voronoi.renderCell(i) ?? "");
 }
 
 /** The arrows drawn during each step, with the main action on top. */

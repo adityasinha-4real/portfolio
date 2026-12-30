@@ -37,7 +37,7 @@ export function createBall() {
   const group = new Group();
   const sphere = new SphereGeometry(RADIUS, 20, 14);
   const ball = new Mesh(sphere, new MeshLambertMaterial({ color: BONE }));
-  // A dark rim, like the 2D ball's, so it shows up against our own discs.
+  // A dark rim, so it shows up against our own discs.
   const rim = new Mesh(sphere, new MeshBasicMaterial({ color: INK, side: BackSide }));
   rim.scale.setScalar(1.28);
   ball.add(rim);

@@ -89,8 +89,7 @@ type Cursor = {
 };
 
 /**
- * The board's single source of truth, shared by the 2D and 3D views. Anything
- * that moves lives in `live` and is announced through `subscribe`; React state
+ * The board's single source of truth. Anything that moves lives in `live` and is announced through `subscribe`; React state
  * only holds what changes per step or per click.
  */
 export function useTacticsBoard({ visible, reduced }: { visible: boolean; reduced: boolean }) {

@@ -27,8 +27,6 @@ const NO_ARROWS: readonly Action[] = [];
 export type View = {
   visible: boolean;
   reduced: boolean;
-  /** Returning to 2D: tilt back overhead, then call `onOverhead`. */
-  leaving: boolean;
   camera: { preset: Preset };
 };
 
@@ -49,17 +47,14 @@ type Options = {
   overlay: Overlay;
   /** The label for the highlighted player, when there is one. */
   tooltip: () => HTMLElement | null;
-  /** Share of the canvas width that the 2D pitch fills. */
-  pitchShare: () => number;
   onReady: () => void;
-  onOverhead: () => void;
   onLost: () => void;
 };
 
 /**
  * Draws the board into its own canvas, one frame at a time and only when
  * something asks for it. Plain Three.js rather than R3F, so that the WebGL
- * context is released the moment the view closes.
+ * context is released the moment the board unmounts.
  */
 export function createScene(options: Options) {
   const { host, live } = options;
@@ -96,8 +91,9 @@ export function createScene(options: Options) {
   let ready = false;
   let disposed = false;
 
+  // The first frame is drawn off screen, so the board is there on arrival.
   const wake = () => {
-    if (!frame && !disposed && view.visible) frame = requestAnimationFrame(tick);
+    if (!frame && !disposed && (view.visible || !ready)) frame = requestAnimationFrame(tick);
   };
 
   function tick(now: number) {
@@ -138,11 +134,6 @@ export function createScene(options: Options) {
       ready = true;
       options.onReady();
     }
-    if (view.leaving && rig.overhead) {
-      last = 0;
-      options.onOverhead();
-      return;
-    }
     last = moving ? now : 0;
     if (moving) wake();
   }
@@ -152,7 +143,8 @@ export function createScene(options: Options) {
     if (!w || !h) return;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_DPR));
     renderer.setSize(w, h, false);
-    rig.resize(w / h, options.pitchShare());
+    rig.resize(w / h);
+    tokens.resize(rig.perPixel(h));
     // Resizing clears the canvas, so redraw before the browser paints.
     if (ready && view.visible) tick(performance.now());
     else wake();
@@ -165,10 +157,9 @@ export function createScene(options: Options) {
 
   host.append(canvas);
   canvas.addEventListener("webglcontextlost", onLost);
-  rig.set("tactical");
+  rig.set(view.camera.preset);
   resize();
   rig.update(0, live, true);
-  rig.set(view.camera.preset);
   const observer = new ResizeObserver(resize);
   observer.observe(host);
 
@@ -182,17 +173,13 @@ export function createScene(options: Options) {
     setView(next: View) {
       const previous = view;
       view = next;
-      if (next.leaving !== previous.leaving || next.camera !== previous.camera) {
-        rig.set(next.leaving ? "tactical" : next.camera.preset);
-      }
+      if (next.camera !== previous.camera) rig.set(next.camera.preset);
       if (next.visible) {
         wake();
-      } else {
+      } else if (ready) {
         cancelAnimationFrame(frame);
         frame = 0;
         last = 0;
-        // Nobody can see the tilt back, so don't wait for it.
-        if (next.leaving) options.onOverhead();
       }
     },
     setOverlay(next: Overlay) {

@@ -10,6 +10,8 @@ const FOV = 35;
 const TAN = Math.tan(MathUtils.degToRad(FOV / 2));
 const BROADCAST_POLAR = 0.8;
 const MAX_POLAR = 1.4;
+/** How much of the canvas width the pitch fills from overhead. */
+const PITCH_SHARE = 0.93;
 /** Damping rates: presets settle in about 900ms, dragging feels direct. */
 const GLIDE = 5;
 const ORBIT = 16;
@@ -28,7 +30,7 @@ export class CameraRig {
   readonly camera = new PerspectiveCamera(FOV, 1.5, 1, 500);
   private now = pose();
   private goal = pose();
-  private preset: Preset = "tactical";
+  private preset: Preset = "broadcast";
   private rate = GLIDE;
   /** Set once the visitor orbits: resizing must not undo it. */
   private orbited = false;
@@ -40,11 +42,15 @@ export class CameraRig {
     return MathUtils.smoothstep(this.now.polar, 0.05, 0.6);
   }
 
-  /** `pitchShare` is how much of the canvas width the 2D pitch fills. */
-  resize(aspect: number, pitchShare: number) {
+  /** How many metres one of `height` pixels covers, a metre from the camera. */
+  perPixel(height: number) {
+    return (2 * TAN) / height;
+  }
+
+  resize(aspect: number) {
     this.camera.aspect = aspect;
     this.camera.updateProjectionMatrix();
-    this.tacticalDistance = PITCH.width / pitchShare / aspect / 2 / TAN;
+    this.tacticalDistance = PITCH.width / PITCH_SHARE / aspect / 2 / TAN;
     this.fitBroadcast(aspect);
     if (!this.orbited) this.aim();
   }
@@ -148,16 +154,5 @@ export class CameraRig {
     camera.rotation.set(now.polar - Math.PI / 2, now.azimuth, 0, "YXZ");
     camera.updateMatrixWorld();
     return moving;
-  }
-
-  /** Close enough to the 2D framing to swap views without a visible jump. */
-  get overhead() {
-    const { now } = this;
-    return (
-      now.polar < 0.012 &&
-      Math.abs(Math.sin(now.azimuth)) < 0.012 &&
-      Math.abs(now.distance - this.tacticalDistance) < 0.8 &&
-      Math.hypot(now.x, now.z) < 0.4
-    );
   }
 }

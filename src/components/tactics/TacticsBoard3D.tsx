@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useRef, type PointerEvent } from "react";
-import type { PlayerId, Point } from "@/constants/tactics";
-import { BY_ID } from "./geometry";
-import { Tooltip } from "./TacticsBoard2D";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  type KeyboardEvent,
+  type PointerEvent,
+  type RefObject,
+} from "react";
+import { PLAYERS, type Player, type PlayerId, type Point } from "@/constants/tactics";
+import { BY_ID, TEAM_NAME } from "./geometry";
 import { createScene, type BoardScene, type Overlay, type View } from "./three/scene";
 import type { Board } from "./useTacticsBoard";
 
@@ -11,8 +17,14 @@ type Props = {
   board: Board;
   view: View;
   onReady: () => void;
-  onOverhead: () => void;
   onLost: () => void;
+};
+
+const NUDGE: Record<string, Point> = {
+  ArrowLeft: { x: -1, y: 0 },
+  ArrowRight: { x: 1, y: 0 },
+  ArrowUp: { x: 0, y: -1 },
+  ArrowDown: { x: 0, y: 1 },
 };
 
 /** One pointer at a time either moves a player or orbits the camera. */
@@ -21,11 +33,8 @@ type Drag = { pointerId: number } & (
   | { id: null; x: number; y: number }
 );
 
-/**
- * The 3D view. Fills the board's frame, over the hidden 2D pitch, whose
- * players keep handling the keyboard and screen readers.
- */
-export function TacticsBoard3D({ board, view, onReady, onOverhead, onLost }: Props) {
+/** The pitch: a canvas for the eyes and pointer, buttons for everyone else. */
+export function TacticsBoard3D({ board, view, onReady, onLost }: Props) {
   const { live, subscribe, cursor, showOffside, showSpace, focused, labelled } = board;
   const { step, origins } = cursor;
   const overlay = useMemo<Overlay>(
@@ -36,8 +45,8 @@ export function TacticsBoard3D({ board, view, onReady, onOverhead, onLost }: Pro
   const tipRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<BoardScene | null>(null);
   const drag = useRef<Drag | null>(null);
-  const latest = useRef({ board, view, overlay, onReady, onOverhead, onLost });
-  latest.current = { board, view, overlay, onReady, onOverhead, onLost };
+  const latest = useRef({ board, view, overlay, onReady, onLost });
+  latest.current = { board, view, overlay, onReady, onLost };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -50,12 +59,7 @@ export function TacticsBoard3D({ board, view, onReady, onOverhead, onLost }: Pro
         view: latest.current.view,
         overlay: latest.current.overlay,
         tooltip: () => tipRef.current,
-        pitchShare: () => {
-          const pitch = host.parentElement?.querySelector("svg")?.clientWidth;
-          return pitch ? pitch / host.clientWidth : 0.93;
-        },
         onReady: () => latest.current.onReady(),
-        onOverhead: () => latest.current.onOverhead(),
         onLost: () => latest.current.onLost(),
       });
     } catch {
@@ -65,7 +69,7 @@ export function TacticsBoard3D({ board, view, onReady, onOverhead, onLost }: Pro
     sceneRef.current = scene;
     const unsubscribe = subscribe(scene.wake);
 
-    // On touchscreen laptops, moving a player must not also scroll the page.
+    // On touchscreens, moving a player must not also scroll the page.
     const hold = (e: TouchEvent) => {
       if (drag.current?.id && e.cancelable) e.preventDefault();
     };
@@ -89,7 +93,7 @@ export function TacticsBoard3D({ board, view, onReady, onOverhead, onLost }: Pro
     const picking = sceneRef.current?.picking;
     if (!picking || drag.current || e.button !== 0) return;
     const { pointerId, clientX, clientY } = e;
-    const id = picking.player(clientX, clientY);
+    const id = picking.player(clientX, clientY, e.pointerType === "touch");
     const at = id && picking.ground(clientX, clientY);
     if (id && at) {
       const pos = live.players[id];
@@ -128,10 +132,18 @@ export function TacticsBoard3D({ board, view, onReady, onOverhead, onLost }: Pro
     drag.current = null;
   };
 
+  const onKeyDown = (e: KeyboardEvent, id: PlayerId) => {
+    const nudge = NUDGE[e.key];
+    if (!nudge || e.altKey || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const metres = e.shiftKey ? 5 : 1;
+    const pos = live.players[id];
+    board.movePlayer(id, pos.x + nudge.x * metres, pos.y + nudge.y * metres);
+  };
+
   return (
     <div
       ref={hostRef}
-      data-board-3d
       className="absolute inset-0 cursor-grab touch-pan-y select-none overflow-hidden rounded-[inherit] active:cursor-grabbing"
       onPointerDown={onPointerDown}
       onPointerMove={onPointerMove}
@@ -140,7 +152,36 @@ export function TacticsBoard3D({ board, view, onReady, onOverhead, onLost }: Pro
       onLostPointerCapture={endDrag}
       onPointerLeave={() => board.setHovered(null)}
     >
+      <div
+        role="group"
+        aria-label="Interactive tactics board. Focus a player and use the arrow keys to move them."
+        className="sr-only"
+      >
+        {PLAYERS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            aria-roledescription="movable player"
+            aria-label={`${TEAM_NAME[p.team]}, number ${p.number}, ${p.role}`}
+            onKeyDown={(e) => onKeyDown(e, p.id)}
+            onFocus={() => board.setFocused(p.id)}
+            onBlur={() => board.setFocused(null)}
+          />
+        ))}
+      </div>
       {labelled && <Tooltip ref={tipRef} player={BY_ID[labelled]} />}
+    </div>
+  );
+}
+
+function Tooltip({ ref, player }: { ref: RefObject<HTMLDivElement>; player: Player }) {
+  return (
+    <div
+      ref={ref}
+      role="tooltip"
+      className="pointer-events-none absolute z-10 whitespace-nowrap rounded-md border border-bone/15 bg-smoke px-2 py-1 font-mono text-[10px] uppercase tracking-wider text-bone"
+    >
+      {player.role}
     </div>
   );
 }

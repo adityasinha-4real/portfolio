@@ -6,6 +6,7 @@ import { BADGE_Y } from "./tokens";
 
 /** Generous, because tokens are small on screen from Broadcast. */
 const MIN_REACH = 11;
+const TOUCH_REACH = 22;
 
 export function createPicking(host: HTMLElement, camera: Camera, live: Live, rise: () => number) {
   const ground = new Plane(new Vector3(0, 1, 0), 0);
@@ -36,13 +37,16 @@ export function createPicking(host: HTMLElement, camera: Camera, live: Live, ris
       return { x: toPitchX(hit.x), y: toPitchY(hit.z) };
     },
 
-    /** The nearest token under the pointer, from its base up to its badge. */
-    player(clientX: number, clientY: number): PlayerId | null {
+    /**
+     * The token under the pointer, from its base up to its badge. A mouse gets
+     * the one in front; a finger covers several, so it gets the closest.
+     */
+    player(clientX: number, clientY: number, touch = false): PlayerId | null {
       const rect = host.getBoundingClientRect();
       const px = clientX - rect.left;
       const py = clientY - rect.top;
       let best: PlayerId | null = null;
-      let depth = Infinity;
+      let least = Infinity;
       for (const { id } of PLAYERS) {
         const x = toWorldX(live.players[id].x);
         const z = toWorldZ(live.players[id].y);
@@ -53,16 +57,18 @@ export function createPicking(host: HTMLElement, camera: Camera, live: Live, ris
         toScreen(foot, rect.width, rect.height);
         toScreen(side, rect.width, rect.height);
         toScreen(head, rect.width, rect.height);
-        if (foot.z > 1 || foot.z >= depth) continue;
+        if (foot.z > 1) continue;
 
-        const reach = Math.max(MIN_REACH, Math.hypot(side.x - foot.x, side.y - foot.y));
+        const reach = Math.max(touch ? TOUCH_REACH : MIN_REACH, Math.hypot(side.x - foot.x, side.y - foot.y));
         const dx = head.x - foot.x;
         const dy = head.y - foot.y;
         const along = ((px - foot.x) * dx + (py - foot.y) * dy) / (dx * dx + dy * dy || 1);
         const t = Math.min(1, Math.max(0, along));
-        if (Math.hypot(px - foot.x - dx * t, py - foot.y - dy * t) > reach) continue;
+        const distance = Math.hypot(px - foot.x - dx * t, py - foot.y - dy * t);
+        const rank = touch ? distance : foot.z;
+        if (distance > reach || rank >= least) continue;
         best = id;
-        depth = foot.z;
+        least = rank;
       }
       return best;
     },
